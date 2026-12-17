@@ -27,7 +27,7 @@ function listChannels(){ return DB.channels.length ? DB.channels.map((c,i)=>"<b>
 async function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 async function animateLink(TOKEN, chatId, msgId){
   const frames=["⏳ 𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐈𝐍𝐆...","⌛ 𝐂𝐑𝐄𝐀𝐓𝐈𝐍𝐆 𝐋𝐈𝐍𝐊...","✨ 𝐀𝐋𝐌𝐎𝐒𝐓 𝐃𝐎𝐍𝐄...","✅ 𝐋𝐈𝐍𝐊 𝐑𝐄𝐀𝐃𝐘!"];
-  for(const f of frames){ try{ await call(TOKEN,"editMessageText",{chat_id:chatId,message_id:msgId,text:"<b>"+f+"</b>",parse_mode:"HTML"}); await sleep(500); }catch(e){} }
+  for(const f of frames){ try{ await call(TOKEN,"editMessageText",{chat_id:chatId,message_id:msgId,text:"<b>"+f+"</b>",parse_mode:"HTML"}); await sleep(400); }catch(e){} }
 }
 module.exports = async (req,res)=>{
   const TOKEN = process.env.BOT_TOKEN || "";
@@ -45,10 +45,11 @@ module.exports = async (req,res)=>{
     function myLimit(userId){ if(isAdmin(userId)) return 999; return FREE_LIMIT + refCount(userId); }
     function makeSecret(ownerId, type, text, file_id){ DB.secretCount++; const code="S"+DB.secretCount+"X"+String(ownerId).slice(-4); DB.secrets[code]={owner:ownerId,type:type,text:text||"",file_id:file_id||"",time:Date.now()}; return {code:code, link:"https://t.me/AnonymousNestNG_bot?start=secret_"+code}; }
     function refLink(userId){ return "https://t.me/AnonymousNestNG_bot?start=ref_"+userId; }
+    function clearStates(userId){ DB.waitReply[userId]=null; DB.waitSupport[userId]=false; DB.waitBroadcast[userId]=false; }
     async function checkLimit(chatId, userId){
       const used=mySecretsCount(userId); const limit=myLimit(userId);
       if(used >= limit){
-        await send(chatId,"<b>🔒 𝐅𝐑𝐄𝐄 𝐋𝐈𝐌𝐈𝐓 𝐑𝐄𝐀𝐂𝐇𝐄𝐃!</b>\n\n<b>You used "+used+" / "+limit+" links.</b>\n<b>You already used your 3 FREE links.</b>\n\n<blockquote>👥 Refer 1 friend = +1 extra link\nRefer more = Get more links!</blockquote>\n\n<b>Your Refer Link:</b>\n<code>"+refLink(userId)+"</code>",{inline_keyboard:[[{text:"👥 𝐑𝐄𝐅𝐄𝐑",callback_data:"refer"}],[{text:"🏆 𝐓𝐎𝐏",callback_data:"top"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]});
+        await send(chatId,"<b>🔒 𝐅𝐑𝐄𝐄 𝐋𝐈𝐌𝐈𝐓 𝐑𝐄𝐀𝐂𝐇𝐄𝐃!</b>\n\n<b>You used "+used+" / "+limit+" links.</b>\n\n<blockquote>👥 Refer 1 friend = +1 extra link</blockquote>\n\n<b>Your Refer Link:</b>\n<code>"+refLink(userId)+"</code>",{inline_keyboard:[[{text:"👥 𝐑𝐄𝐅𝐄𝐑",callback_data:"refer"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]});
         return false;
       }
       return true;
@@ -57,6 +58,13 @@ module.exports = async (req,res)=>{
       const m=u.message; const chatId=m.chat.id; const userId=m.from.id; const text=m.text||"";
       const name=m.from.first_name||"Guest"; const uname=m.from.username?"@"+m.from.username:name;
       if(!DB.users[userId]) DB.users[userId]={name:name,username:uname,id:userId};
+
+      // RESET STUCK MODE - MOST IMPORTANT FIX
+      if(text==="/cancel" || text==="/menu"){
+        clearStates(userId); delete DB.chattingWith[userId];
+        await send(chatId,txtMain(name, refCount(userId), mySecretsCount(userId), myLimit(userId)),kbMain()); return res.status(200).send("ok");
+      }
+
       if(isAdmin(userId) && text.startsWith("/addchannel")){
         const ch=(text.split(" ")[1]||"").trim();
         if(!ch.startsWith("@")){ await send(chatId,"<b>❌ Use:</b>\n<code>/addchannel @ChannelName</code>",kbMain()); return res.status(200).send("ok"); }
@@ -78,6 +86,8 @@ module.exports = async (req,res)=>{
       }
       if(m.voice && DB.chattingWith[userId]){ await call(TOKEN,"sendVoice",{chat_id:DB.chattingWith[userId],voice:m.voice.file_id,caption:"<b>🎤 𝐀𝐍𝐎𝐍𝐘𝐌𝐎𝐔𝐒 𝐕𝐎𝐈𝐂𝐄</b>",parse_mode:"HTML",reply_markup:{inline_keyboard:[[{text:"❌ 𝐄𝐍𝐃",callback_data:"end_chat"}]]}}); return res.status(200).send("ok"); }
       if(DB.chattingWith[userId] && text && !text.startsWith("/")){ await send(DB.chattingWith[userId],"<b>👻 𝐀𝐍𝐎𝐍𝐘𝐌𝐎𝐔𝐒:</b>\n\n<blockquote>"+text+"</blockquote>",{inline_keyboard:[[{text:"❌ 𝐄𝐍𝐃",callback_data:"end_chat"}]]}); return res.status(200).send("ok"); }
+
+      // REPLY ONLY IF USER TAPPED REPLY BUTTON BEFORE
       if(DB.waitReply[userId] && text && !text.startsWith("/")){
         const info=DB.waitReply[userId]; DB.waitReply[userId]=null;
         await send(info.owner,"<b>💬 𝐑𝐄𝐏𝐋𝐘 𝐓𝐎 𝐒𝐄𝐂𝐑𝐄𝐓</b>\n\n<blockquote>"+text+"</blockquote>",{inline_keyboard:[[{text:"💬 𝐑𝐄𝐏𝐋𝐘",callback_data:"replyback_"+info.code}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]});
@@ -88,8 +98,11 @@ module.exports = async (req,res)=>{
         await call(TOKEN,"sendVoice",{chat_id:info.owner,voice:m.voice.file_id,caption:"<b>💬 𝐕𝐎𝐈𝐂𝐄 𝐑𝐄𝐏𝐋𝐘</b>",parse_mode:"HTML",reply_markup:{inline_keyboard:[[{text:"💬 𝐑𝐄𝐏𝐋𝐘",callback_data:"replyback_"+info.code}]]}});
         await send(chatId,"<b>✅ 𝐕𝐎𝐈𝐂𝐄 𝐒𝐄𝐍𝐓!</b>",kbMain()); return res.status(200).send("ok");
       }
+
       if(text.startsWith("/start")){
         const param=(text.split(" ")[1]||"");
+        // NORMAL /start WITHOUT LINK = RESET ALL STUCK MODES
+        if(!param){ clearStates(userId); }
         if(param.startsWith("ref_")){
           const inviter=param.replace("ref_","");
           if(String(inviter)!==String(userId) && !DB.referredBy[userId]){ DB.referredBy[userId]=inviter; DB.refs[inviter]=DB.refs[inviter]||[]; if(!DB.refs[inviter].includes(String(userId))) DB.refs[inviter].push(String(userId)); await send(inviter,"<b>🎉 𝐍𝐄𝐖 𝐑𝐄𝐅𝐄𝐑𝐑𝐀𝐋! +1 LINK UNLOCKED</b>\n\nReferrals: <b>"+refCount(inviter)+"</b>\nLinks Now: <b>"+myLimit(inviter)+"</b>",kbMain()); }
@@ -102,8 +115,8 @@ module.exports = async (req,res)=>{
           if(String(sec.owner)===String(userId)){ await send(chatId,"<b>👻 𝐘𝐎𝐔𝐑 𝐎𝐖𝐍 𝐋𝐈𝐍𝐊!</b>",kbMain()); return res.status(200).send("ok"); }
           if(sec.type==="voice"){ await call(TOKEN,"sendVoice",{chat_id:chatId,voice:sec.file_id,caption:"<b>👻 𝐒𝐄𝐂𝐑𝐄𝐓 𝐕𝐎𝐈𝐂𝐄!</b>",parse_mode:"HTML"}); }
           else { await send(chatId,"<b>👻 𝐒𝐄𝐂𝐑𝐄𝐓 𝐌𝐄𝐒𝐒𝐀𝐆𝐄!</b>\n\n<blockquote>"+sec.text+"</blockquote>",null); }
-          DB.waitReply[userId]={owner:sec.owner, code:code};
-          await send(chatId,"<b>💬 𝐑𝐄𝐏𝐋𝐘 𝐀𝐍𝐎𝐍𝐘𝐌𝐎𝐔𝐒𝐋𝐘</b>\n\n<blockquote>Type reply OR voice note.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]});
+          // FIX: DO NOT auto-set waitReply. User must tap REPLY button to reply.
+          await send(chatId,"<b>💬 𝐑𝐄𝐏𝐋𝐘 𝐀𝐍𝐎𝐍𝐘𝐌𝐎𝐔𝐒𝐋𝐘?</b>\n\n<blockquote>Tap 💬 REPLY below to reply. If you just type, it will create YOUR OWN new secret link.</blockquote>",{inline_keyboard:[[{text:"💬 𝐑𝐄𝐏𝐋𝐘",callback_data:"replyback_"+code}],[{text:"✉️ 𝐂𝐑𝐄𝐀𝐓𝐄 𝐌𝐘 𝐎𝐖𝐍",callback_data:"create"}]]});
           await send(sec.owner,"<b>👀 𝐒𝐎𝐌𝐄𝐎𝐍𝐄 𝐎𝐏𝐄𝐍𝐄𝐃 𝐘𝐎𝐔𝐑 𝐋𝐈𝐍𝐊!</b>",{inline_keyboard:[[{text:"📥 𝐈𝐍𝐁𝐎𝐗",callback_data:"inbox"}]]});
           return res.status(200).send("ok");
         }
@@ -115,6 +128,8 @@ module.exports = async (req,res)=>{
         const notJoinedNow=await checkAllJoined(TOKEN,userId);
         if(notJoinedNow.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN PremiumNestNG</b>",kbForceJoin(notJoinedNow)); return res.status(200).send("ok"); }
       }
+
+      // CREATE SECRET - VOICE = ALWAYS GENERATE LINK (unless in reply/support/chat above)
       if(m.voice){
         if(!(await checkLimit(chatId,userId))) return res.status(200).send("ok");
         const loading=await send(chatId,"<b>⏳ 𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐈𝐍𝐆...</b>",null);
@@ -123,6 +138,7 @@ module.exports = async (req,res)=>{
         await edit(chatId, loading.result.message_id, "<b>✅ 𝐒𝐄𝐂𝐑𝐄𝐓 𝐕𝐎𝐈𝐂𝐄 𝐋𝐈𝐍𝐊 𝐑𝐄𝐀𝐃𝐘!</b>\n\n<code>"+s.link+"</code>\n\n<b>Links Left: "+(myLimit(userId)-mySecretsCount(userId))+" / "+myLimit(userId)+"</b>",{inline_keyboard:[[{text:"📥 𝐈𝐍𝐁𝐎𝐗",callback_data:"inbox"}],[{text:"✉️ 𝐍𝐄𝐖",callback_data:"create"}],[{text:"👥 𝐑𝐄𝐅𝐄𝐑",callback_data:"refer"}]]});
         return res.status(200).send("ok");
       }
+      // CREATE SECRET - TEXT = ALWAYS GENERATE LINK
       if(text && !text.startsWith("/")){
         if(!(await checkLimit(chatId,userId))) return res.status(200).send("ok");
         const loading=await send(chatId,"<b>⏳ 𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐈𝐍𝐆...</b>",null);
@@ -142,10 +158,11 @@ module.exports = async (req,res)=>{
         if(notJoined.length>0){ await ans(q.id,"❌ Join all first"); await edit(chatId,mid,"<b>🔒 𝐒𝐓𝐈𝐋𝐋 𝐌𝐈𝐒𝐒𝐈𝐍𝐆 "+notJoined.length+" 𝐂𝐇𝐀𝐍𝐍𝐄𝐋(𝐒)</b>\n\n<b>👉 JOIN PremiumNestNG</b>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
         await edit(chatId,mid,txtMain(name, refCount(userId), mySecretsCount(userId), myLimit(userId)),kbMain()); await ans(q.id,"✅ Verified!"); return res.status(200).send("ok");
       }
-      if(data==="back"){ await edit(chatId,mid,txtMain(name, refCount(userId), mySecretsCount(userId), myLimit(userId)),kbMain()); await ans(q.id); return res.status(200).send("ok"); }
+      if(data==="back"){ clearStates(userId); await edit(chatId,mid,txtMain(name, refCount(userId), mySecretsCount(userId), myLimit(userId)),kbMain()); await ans(q.id); return res.status(200).send("ok"); }
       if(data==="create"){
+        clearStates(userId);
         const used=mySecretsCount(userId); const limit=myLimit(userId);
-        await edit(chatId,mid,"<b>✉️ 𝐂𝐑𝐄𝐀𝐓𝐄 𝐒𝐄𝐂𝐑𝐄𝐓</b>\n\n<b>Links: "+used+" / "+limit+"</b>\n\n<blockquote>Type message OR voice note now.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok");
+        await edit(chatId,mid,"<b>✉️ 𝐂𝐑𝐄𝐀𝐓𝐄 𝐒𝐄𝐂𝐑𝐄𝐓</b>\n\n<b>Links: "+used+" / "+limit+"</b>\n\n<blockquote>Type message OR voice note now. It WILL generate link.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok");
       }
       if(data==="mylinks"){
         const my=Object.entries(DB.secrets).filter(([c,s])=>String(s.owner)===String(userId));
@@ -162,8 +179,9 @@ module.exports = async (req,res)=>{
         await edit(chatId,mid,t,{inline_keyboard:[[{text:"👥 𝐑𝐄𝐅𝐄𝐑",callback_data:"refer"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok");
       }
       if(data==="howto"){ await edit(chatId,mid,"<b>𝐇𝐎𝐖 𝐈𝐓 𝐖𝐎𝐑𝐊𝐒</b>\n\n1. Type message / voice\n2. Get link (3 FREE)\n3. After 3, refer 1 friend = +1 link\n4. Share link, opener sees instantly",{inline_keyboard:[[{text:"✉️ 𝐂𝐑𝐄𝐀𝐓𝐄",callback_data:"create"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
-      if(data==="support"){ DB.waitSupport[userId]=true; await edit(chatId,mid,"<b>🆘 𝐒𝐔𝐏𝐏𝐎𝐑𝐓</b>\n\n<blockquote>Type message now.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
+      if(data==="support"){ DB.waitSupport[userId]=true; await edit(chatId,mid,"<b>🆘 𝐒𝐔𝐏𝐏𝐎𝐑𝐓</b>\n\n<blockquote>Type message now. Or send /cancel to stop.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
       if(data==="random"){
+        clearStates(userId);
         if(DB.chattingWith[userId]){ await edit(chatId,mid,"<b>💬 𝐀𝐋𝐑𝐄𝐀𝐃𝐘 𝐈𝐍 𝐂𝐇𝐀𝐓</b>",{inline_keyboard:[[{text:"❌ 𝐄𝐍𝐃",callback_data:"end_chat"}]]}); await ans(q.id); return res.status(200).send("ok"); }
         if(DB.waitingRandom && String(DB.waitingRandom)!==String(userId)){
           const partner=DB.waitingRandom; DB.waitingRandom=null; DB.chattingWith[userId]=partner; DB.chattingWith[partner]=userId;
@@ -180,7 +198,7 @@ module.exports = async (req,res)=>{
       }
       if(data.startsWith("replyback_")){
         const code=data.replace("replyback_",""); const sec=DB.secrets[code];
-        if(sec){ DB.waitReply[userId]={owner:sec.owner,code:code}; await edit(chatId,mid,"<b>💬 𝐑𝐄𝐏𝐋𝐘 𝐁𝐀𝐂𝐊</b>\n\n<blockquote>Type reply or voice.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); }
+        if(sec){ DB.waitReply[userId]={owner:sec.owner,code:code}; await edit(chatId,mid,"<b>💬 𝐑𝐄𝐏𝐋𝐘 𝐁𝐀𝐂𝐊</b>\n\n<blockquote>Type your reply now - next message will go as reply. Or send /cancel to stop.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); }
         await ans(q.id); return res.status(200).send("ok");
       }
       if(data==="admin_broadcast" && isAdmin(userId)){ DB.waitBroadcast[userId]=true; await edit(chatId,mid,"<b>📢 𝐁𝐑𝐎𝐀𝐃𝐂𝐀𝐒𝐓</b>\n\n<blockquote>Type message now.</blockquote>",{inline_keyboard:[[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
