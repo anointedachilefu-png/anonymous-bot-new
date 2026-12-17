@@ -11,6 +11,7 @@ function kbMain(){ return { inline_keyboard: [
 function txtMain(name, refCount, used, limit){ return "<b>👻 𝐀𝐍𝐎𝐍𝐘𝐌𝐎𝐔𝐒𝐍𝐄𝐒𝐓</b>\n\nHi "+name+" 👋\n\n<b>✍️ Type message OR voice note — I generate secret link instantly.</b>\n\n🔗 <b>Links Used: "+used+" / "+limit+"</b>\n👥 <b>Referrals: "+refCount+"</b>\n🎁 <b>3 FREE links — Refer to get more!</b>\n\n<b>✅ No name shown</b>\n<b>✅ Voice only - No call</b>"; }
 async function call(TOKEN, method, body){ const r=await fetch("https://api.telegram.org/bot"+TOKEN+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); return r.json(); }
 async function checkAllJoined(TOKEN, userId){
+  if(String(userId)===String(ADMIN_ID)) return [];
   const notJoined=[];
   for(const ch of DB.channels){
     try{ const r=await call(TOKEN,"getChatMember",{chat_id:ch,user_id:userId}); const s=r && r.result ? r.result.status : ""; if(!["member","administrator","creator"].includes(s)) notJoined.push(ch); }catch(e){ notJoined.push(ch); }
@@ -41,7 +42,7 @@ module.exports = async (req,res)=>{
     const isAdmin=(id)=>String(id)===String(ADMIN_ID);
     function refCount(userId){ return (DB.refs[userId]||[]).length; }
     function mySecretsCount(userId){ return Object.values(DB.secrets).filter(s=>String(s.owner)===String(userId)).length; }
-    function myLimit(userId){ return FREE_LIMIT + refCount(userId); }
+    function myLimit(userId){ if(isAdmin(userId)) return 999; return FREE_LIMIT + refCount(userId); }
     function makeSecret(ownerId, type, text, file_id){ DB.secretCount++; const code="S"+DB.secretCount+"X"+String(ownerId).slice(-4); DB.secrets[code]={owner:ownerId,type:type,text:text||"",file_id:file_id||"",time:Date.now()}; return {code:code, link:"https://t.me/AnonymousNestNG_bot?start=secret_"+code}; }
     function refLink(userId){ return "https://t.me/AnonymousNestNG_bot?start=ref_"+userId; }
     async function checkLimit(chatId, userId){
@@ -110,7 +111,7 @@ module.exports = async (req,res)=>{
         if(notJoined.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐓𝐎 𝐂𝐎𝐍𝐓𝐈𝐍𝐔𝐄</b>\n\n<b>👉 JOIN PremiumNestNG</b>\n\n<blockquote>You must join "+notJoined.length+" channel(s).</blockquote>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
         await send(chatId,txtMain(name, refCount(userId), mySecretsCount(userId), myLimit(userId)),kbMain()); return res.status(200).send("ok");
       }
-      if(!text.startsWith("/addchannel") && !text.startsWith("/delchannel") && text!=="/channels"){
+      if(!isAdmin(userId) && !text.startsWith("/addchannel") && !text.startsWith("/delchannel") && text!=="/channels"){
         const notJoinedNow=await checkAllJoined(TOKEN,userId);
         if(notJoinedNow.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN PremiumNestNG</b>",kbForceJoin(notJoinedNow)); return res.status(200).send("ok"); }
       }
@@ -153,7 +154,7 @@ module.exports = async (req,res)=>{
         await ans(q.id); return res.status(200).send("ok");
       }
       if(data==="inbox"){ await edit(chatId,mid,"<b>📥 𝐈𝐍𝐁𝐎𝐗</b>\n\n<blockquote>Replies come here instantly.</blockquote>",{inline_keyboard:[[{text:"🔗 𝐌𝐘 𝐋𝐈𝐍𝐊𝐒",callback_data:"mylinks"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
-      if(data==="refer"){ await edit(chatId,mid,"<b>👥 𝐑𝐄𝐅𝐄𝐑 & 𝐔𝐍𝐋𝐎𝐂𝐊 𝐌𝐎𝐑𝐄 𝐋𝐈𝐍𝐊𝐒</b>\n\n<b>Links: "+mySecretsCount(userId)+" / "+myLimit(userId)+"</b>\nReferrals: <b>"+refCount(userId)+"</b>\n\n<code>"+refLink(userId)+"</code>\n\n<blockquote>🎁 3 FREE links to start\n👥 1 friend joins = +1 extra link\n🔥 Refer more = Unlimited links!</blockquote>",{inline_keyboard:[[{text:"✉️ 𝐂𝐑𝐄𝐀𝐓𝐄",callback_data:"create"}],[{text:"🏆 𝐓𝐎𝐏",callback_data:"top"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
+      if(data==="refer"){ await edit(chatId,mid,"<b>👥 𝐑𝐄𝐅𝐄𝐑 & 𝐔𝐍𝐋𝐎𝐂𝐊 𝐌𝐎𝐑𝐄 𝐋𝐈𝐍𝐊𝐒</b>\n\n<b>Links: "+mySecretsCount(userId)+" / "+myLimit(userId)+"</b>\nReferrals: <b>"+refCount(userId)+"</b>\n\n<code>"+refLink(userId)+"</code>\n\n<blockquote>🎁 3 FREE links to start\n👥 1 friend joins = +1 extra link</blockquote>",{inline_keyboard:[[{text:"✉️ 𝐂𝐑𝐄𝐀𝐓𝐄",callback_data:"create"}],[{text:"🏆 𝐓𝐎𝐏",callback_data:"top"}],[{text:"𝐁𝐀𝐂𝐊",callback_data:"back"}]]}); await ans(q.id); return res.status(200).send("ok"); }
       if(data==="top"){
         const sorted=Object.entries(DB.refs).sort((a,b)=>b[1].length-a[1].length).slice(0,5);
         let t="<b>🏆 𝐓𝐎𝐏 𝐑𝐄𝐅𝐄𝐑𝐑𝐄𝐑𝐒</b>\n\n"; if(sorted.length===0) t+="No referrals yet.";
