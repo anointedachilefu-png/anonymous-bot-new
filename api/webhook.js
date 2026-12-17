@@ -1,4 +1,4 @@
-let DB = { users:{}, secrets:{}, waitReply:{}, waitSupport:{}, waitBroadcast:{}, chattingWith:{}, waitingRandom:null, secretCount:0, refs:{}, referredBy:{}, channels:["@premiumnest_ng"] };
+let DB = { users:{}, secrets:{}, waitReply:{}, waitSupport:{}, waitBroadcast:{}, chattingWith:{}, waitingRandom:null, secretCount:0, refs:{}, referredBy:{}, channels:["@PremiumNestNG"] };
 const ADMIN_ID = "6477524671";
 function kbMain(){ return { inline_keyboard: [
   [{ text:"⭐ 𝐆𝐄𝐓 𝐏𝐑𝐄𝐌𝐈𝐔𝐌", url:"https://t.me/PremiumNestNG_bot" }],
@@ -84,7 +84,7 @@ module.exports = async (req,res)=>{
         }
         if(param.startsWith("secret_")){
           const notJoined=await checkAllJoined(TOKEN,userId);
-          if(notJoined.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN premiumnest_ng</b>\n\n<blockquote>Join "+notJoined.length+" channel(s) below then tap ✅ 𝐈 𝐉𝐎𝐈𝐍𝐄𝐃 𝐀𝐋𝐋.</blockquote>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
+          if(notJoined.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN PremiumNestNG</b>\n\n<blockquote>Join "+notJoined.length+" channel(s) below then tap ✅ 𝐈 𝐉𝐎𝐈𝐍𝐄𝐃 𝐀𝐋𝐋.</blockquote>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
           const code=param.replace("secret_",""); const sec=DB.secrets[code];
           if(!sec){ await send(chatId,"<b>❌ 𝐋𝐈𝐍𝐊 𝐄𝐗𝐏𝐈𝐑𝐄𝐃</b>",kbMain()); return res.status(200).send("ok"); }
           if(String(sec.owner)===String(userId)){ await send(chatId,"<b>👻 𝐘𝐎𝐔𝐑 𝐎𝐖𝐍 𝐋𝐈𝐍𝐊!</b>",kbMain()); return res.status(200).send("ok"); }
@@ -96,12 +96,12 @@ module.exports = async (req,res)=>{
           return res.status(200).send("ok");
         }
         const notJoined=await checkAllJoined(TOKEN,userId);
-        if(notJoined.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐓𝐎 𝐂𝐎𝐍𝐓𝐈𝐍𝐔𝐄</b>\n\n<b>👉 JOIN premiumnest_ng</b>\n\n<blockquote>You must join "+notJoined.length+" channel(s).</blockquote>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
+        if(notJoined.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐓𝐎 𝐂𝐎𝐍𝐓𝐈𝐍𝐔𝐄</b>\n\n<b>👉 JOIN PremiumNestNG</b>\n\n<blockquote>You must join "+notJoined.length+" channel(s).</blockquote>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
         await send(chatId,txtMain(name, refCount(userId)),kbMain()); return res.status(200).send("ok");
       }
       if(!text.startsWith("/addchannel") && !text.startsWith("/delchannel") && text!=="/channels"){
         const notJoinedNow=await checkAllJoined(TOKEN,userId);
-        if(notJoinedNow.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN premiumnest_ng</b>",kbForceJoin(notJoinedNow)); return res.status(200).send("ok"); }
+        if(notJoinedNow.length>0){ await send(chatId,"<b>🔒 𝐉𝐎𝐈𝐍 𝐀𝐋𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋𝐒 𝐅𝐈𝐑𝐒𝐓</b>\n\n<b>👉 JOIN PremiumNestNG</b>",kbForceJoin(notJoinedNow)); return res.status(200).send("ok"); }
       }
       if(m.voice){
         const loading=await send(chatId,"<b>⏳ 𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐈𝐍𝐆...</b>",null);
@@ -125,7 +125,7 @@ module.exports = async (req,res)=>{
       if(!DB.users[userId]) DB.users[userId]={name:name,id:userId};
       if(data==="check_join"){
         const notJoined=await checkAllJoined(TOKEN,userId);
-        if(notJoined.length>0){ await ans(q.id,"❌ Join all first"); await edit(chatId,mid,"<b>🔒 𝐒𝐓𝐈𝐋𝐋 𝐌𝐈𝐒𝐒𝐈𝐍𝐆 "+notJoined.length+" 𝐂𝐇𝐀𝐍𝐍𝐄𝐋(𝐒)</b>\n\n<b>👉 JOIN premiumnest_ng</b>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
+        if(notJoined.length>0){ await ans(q.id,"❌ Join all first"); await edit(chatId,mid,"<b>🔒 𝐒𝐓𝐈𝐋𝐋 𝐌𝐈𝐒𝐒𝐈𝐍𝐆 "+notJoined.length+" 𝐂𝐇𝐀𝐍𝐍𝐄𝐋(𝐒)</b>\n\n<b>👉 JOIN PremiumNestNG</b>",kbForceJoin(notJoined)); return res.status(200).send("ok"); }
         await edit(chatId,mid,txtMain(name, refCount(userId)),kbMain()); await ans(q.id,"✅ Verified!"); return res.status(200).send("ok");
       }
       if(data==="back"){ await edit(chatId,mid,txtMain(name, refCount(userId)),kbMain()); await ans(q.id); return res.status(200).send("ok"); }
